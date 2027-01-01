@@ -1,7 +1,11 @@
 package com.example.musicpipe.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,13 +53,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.example.musicpipe.model.PlayerState
 import com.example.musicpipe.model.RepeatMode
 import com.example.musicpipe.model.Track
@@ -89,6 +106,68 @@ fun PlayerScreen(
   var isDraggingSlider by remember { mutableStateOf(false) }
   var dragProgress by remember { mutableFloatStateOf(0f) }
 
+  val scope = rememberCoroutineScope()
+  val listState = rememberLazyListState()
+  val dismissOffsetY = remember { Animatable(0f) }
+  val density = LocalDensity.current
+  val dismissThresholdPx = with(density) { 120.dp.toPx() }
+  val currentOnMinimize by rememberUpdatedState(onMinimize)
+  var hasMinimized by remember(track.id) { mutableStateOf(false) }
+
+  fun triggerMinimize() {
+    if (!hasMinimized) {
+      hasMinimized = true
+      currentOnMinimize()
+    }
+  }
+
+  fun settleDismissDrag(velocityY: Float = 0f) {
+    if (dismissOffsetY.value > dismissThresholdPx || (dismissOffsetY.value > 0f && velocityY > 1200f)) {
+      triggerMinimize()
+    } else if (dismissOffsetY.value > 0f) {
+      scope.launch {
+        dismissOffsetY.animateTo(
+          targetValue = 0f,
+          animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        )
+      }
+    }
+  }
+
+  val swipeToMinimizeConnection = remember(dismissThresholdPx) {
+    object : NestedScrollConnection {
+      override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && available.y < 0f && dismissOffsetY.value > 0f) {
+          val consumedY = available.y.coerceAtLeast(-dismissOffsetY.value)
+          scope.launch { dismissOffsetY.snapTo(dismissOffsetY.value + consumedY) }
+          return Offset(0f, consumedY)
+        }
+        return Offset.Zero
+      }
+
+      override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+      ): Offset {
+        if (source == NestedScrollSource.UserInput && available.y > 0f) {
+          val target = (dismissOffsetY.value + available.y).coerceAtLeast(0f)
+          scope.launch { dismissOffsetY.snapTo(target) }
+          return Offset(0f, available.y)
+        }
+        return Offset.Zero
+      }
+
+      override suspend fun onPreFling(available: Velocity): Velocity {
+        if (dismissOffsetY.value > 0f) {
+          settleDismissDrag(available.y)
+          return available
+        }
+        return Velocity.Zero
+      }
+    }
+  }
+
   val liveProgress = if (playerState.durationMs > 0L) {
     (playerState.positionMs.toFloat() / playerState.durationMs.toFloat()).coerceIn(0f, 1f)
   } else {
@@ -104,6 +183,8 @@ fun PlayerScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
+      .graphicsLayer { translationY = dismissOffsetY.value }
+      .nestedScroll(swipeToMinimizeConnection)
       .background(MaterialTheme.colorScheme.surface)
       .statusBarsPadding()
       .navigationBarsPadding(),
@@ -112,6 +193,28 @@ fun PlayerScreen(
     Row(
       modifier = Modifier
         .fillMaxWidth()
+        .pointerInput(dismissThresholdPx) {
+          val velocityTracker = VelocityTracker()
+          var totalDragY = 0f
+          detectVerticalDragGestures(
+            onDragStart = {
+              velocityTracker.resetTracking()
+              totalDragY = dismissOffsetY.value
+            },
+            onVerticalDrag = { change, dragAmount ->
+              if (dragAmount > 0f || dismissOffsetY.value > 0f) {
+                change.consume()
+                totalDragY = (totalDragY + dragAmount).coerceAtLeast(0f)
+                velocityTracker.addPosition(change.uptimeMillis, Offset(0f, totalDragY))
+                scope.launch { dismissOffsetY.snapTo(totalDragY) }
+              }
+            },
+            onDragEnd = {
+              settleDismissDrag(velocityTracker.calculateVelocity().y)
+            },
+            onDragCancel = { settleDismissDrag() },
+          )
+        }
         .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -151,6 +254,7 @@ fun PlayerScreen(
     }
 
     LazyColumn(
+      state = listState,
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(20.dp),
