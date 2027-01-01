@@ -309,7 +309,7 @@ fun SettingsScreen(
       // Version Footer
       item {
         Text(
-          text = "Music Pipe v1.0.0 · NewPipeExtractor · No Play Services",
+          text = "MusicPipe v0.0.1",
           style = MonoSmallStyle,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
