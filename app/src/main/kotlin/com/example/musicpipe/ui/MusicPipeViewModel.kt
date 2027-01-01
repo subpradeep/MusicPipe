@@ -13,6 +13,7 @@ import com.example.musicpipe.model.BottomTab
 import com.example.musicpipe.model.DownloadedTrack
 import com.example.musicpipe.model.PlayerState
 import com.example.musicpipe.model.SearchFilter
+import com.example.musicpipe.model.ThumbnailResolution
 import com.example.musicpipe.model.Track
 import com.example.musicpipe.model.UserPlaylist
 import com.example.musicpipe.playback.MusicPlayerController
@@ -528,6 +529,13 @@ class MusicPipeViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun setPreferredQuality(quality: AudioQualityPreference) {
     _uiState.update { it.copy(settings = it.settings.copy(preferredQuality = quality)) }
+    persist()
+  }
+
+  fun setPlayerThumbnailResolution(resolution: ThumbnailResolution) {
+    _uiState.update {
+      it.copy(settings = it.settings.copy(playerThumbnailResolution = resolution))
+    }
     persist()
   }
 

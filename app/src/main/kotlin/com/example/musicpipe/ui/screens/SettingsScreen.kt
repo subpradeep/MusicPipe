@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.musicpipe.model.AppSettings
 import com.example.musicpipe.model.AudioQualityPreference
+import com.example.musicpipe.model.ThumbnailResolution
 import com.example.musicpipe.model.formatBytes
 import com.example.musicpipe.ui.components.TonalCircleIconButton
 import com.example.musicpipe.ui.theme.MonoSmallStyle
@@ -52,6 +53,7 @@ fun SettingsScreen(
   onSetWifiOnly: (Boolean) -> Unit,
   onSetAutoplay: (Boolean) -> Unit,
   onSetPreferredQuality: (AudioQualityPreference) -> Unit,
+  onSetThumbnailResolution: (ThumbnailResolution) -> Unit,
   onClearCache: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -247,6 +249,70 @@ fun SettingsScreen(
                       },
                     )
                     .clickable { onSetPreferredQuality(option) }
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = option.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) {
+                      MaterialTheme.colorScheme.onPrimary
+                    } else {
+                      MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Player thumbnail resolution
+      item {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(
+            modifier = Modifier.padding(horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
+            Text(
+              text = "Player thumbnail resolution",
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+              text = "Applies to the Player screen only; lists and mini-player stay low res.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(16.dp),
+          ) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              ThumbnailResolution.entries.forEach { option ->
+                val selected = option == settings.playerThumbnailResolution
+                Box(
+                  modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                      if (selected) {
+                        MaterialTheme.colorScheme.primary
+                      } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                      },
+                    )
+                    .clickable { onSetThumbnailResolution(option) }
                     .padding(vertical = 10.dp, horizontal = 6.dp),
                   contentAlignment = Alignment.Center,
                 ) {

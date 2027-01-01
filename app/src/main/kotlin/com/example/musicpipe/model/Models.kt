@@ -49,6 +49,17 @@ enum class AudioQualityPreference(val label: String, val badge: String, val maxB
   DATA_SAVER("Data saver", "64 KBPS", 80),
 }
 
+@Serializable
+enum class ThumbnailResolution(
+  val label: String,
+  val targetSizePx: Int,
+  val ytImgFile: String,
+) {
+  LOW("Low", 240, "mqdefault.jpg"),
+  MEDIUM("Medium", 544, "hqdefault.jpg"),
+  HIGH("High", 1200, "maxresdefault.jpg"),
+}
+
 enum class SearchFilter(val label: String) {
   ALL("All"),
   SONGS("Songs"),
@@ -62,6 +73,7 @@ data class AppSettings(
   val wifiOnlyDownloads: Boolean = true,
   val autoplaySimilar: Boolean = true,
   val preferredQuality: AudioQualityPreference = AudioQualityPreference.BEST,
+  val playerThumbnailResolution: ThumbnailResolution = ThumbnailResolution.HIGH,
   val downloadLocationLabel: String = "Internal / Music Pipe / Audio",
 )
 
@@ -122,5 +134,37 @@ fun formatBytes(bytes: Long): String {
     String.format("%.2f GB", mb / 1024.0)
   } else {
     String.format("%.1f MB", mb)
+  }
+}
+
+private val GOOGLE_USER_CONTENT_WH_REGEX = Regex("=w\\d+-h\\d+")
+private val GOOGLE_USER_CONTENT_S_REGEX = Regex("=s\\d+")
+private val YTIMG_FILE_REGEX = Regex("(default|mqdefault|hqdefault|sddefault|maxresdefault|hq720)\\.(jpg|webp)", RegexOption.IGNORE_CASE)
+
+/**
+ * Rewrites known YouTube / YouTube Music thumbnail URLs to match the requested resolution.
+ */
+fun resolveThumbnailUrl(rawUrl: String, resolution: ThumbnailResolution): String {
+  if (rawUrl.isBlank()) return rawUrl
+  val size = resolution.targetSizePx
+  return when {
+    rawUrl.contains("googleusercontent.com", ignoreCase = true) ||
+      rawUrl.contains("ggpht.com", ignoreCase = true) -> {
+      when {
+        GOOGLE_USER_CONTENT_WH_REGEX.containsMatchIn(rawUrl) ->
+          rawUrl.replace(GOOGLE_USER_CONTENT_WH_REGEX, "=w$size-h$size")
+        GOOGLE_USER_CONTENT_S_REGEX.containsMatchIn(rawUrl) ->
+          rawUrl.replace(GOOGLE_USER_CONTENT_S_REGEX, "=s$size")
+        else -> rawUrl
+      }
+    }
+    rawUrl.contains("ytimg.com/vi", ignoreCase = true) -> {
+      if (YTIMG_FILE_REGEX.containsMatchIn(rawUrl)) {
+        rawUrl.replace(YTIMG_FILE_REGEX, resolution.ytImgFile)
+      } else {
+        rawUrl
+      }
+    }
+    else -> rawUrl
   }
 }

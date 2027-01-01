@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.example.musicpipe.model.PlayerState
 import com.example.musicpipe.model.RepeatMode
+import com.example.musicpipe.model.ThumbnailResolution
 import com.example.musicpipe.model.Track
 import com.example.musicpipe.model.formatTime
 import com.example.musicpipe.ui.components.ArtworkImage
@@ -85,6 +86,7 @@ import com.example.musicpipe.ui.theme.MonoSmallStyle
 fun PlayerScreen(
   playerState: PlayerState,
   darkTheme: Boolean,
+  thumbnailResolution: ThumbnailResolution,
   isLiked: Boolean,
   isDownloaded: Boolean,
   isDownloading: Boolean,
@@ -275,6 +277,7 @@ fun PlayerScreen(
               .fillMaxSize()
               .padding(8.dp),
             shape = RoundedCornerShape(16.dp),
+            resolution = thumbnailResolution,
           )
         }
       }

@@ -42,17 +42,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.example.musicpipe.model.BottomTab
 import com.example.musicpipe.model.PlayerState
+import com.example.musicpipe.model.ThumbnailResolution
 import com.example.musicpipe.model.Track
+import com.example.musicpipe.model.resolveThumbnailUrl
 import com.example.musicpipe.ui.theme.MonoSmallStyle
 
 @Composable
@@ -147,7 +155,21 @@ fun ArtworkImage(
   contentDescription: String?,
   modifier: Modifier = Modifier,
   shape: Shape = RoundedCornerShape(12.dp),
+  resolution: ThumbnailResolution = ThumbnailResolution.LOW,
 ) {
+  val context = LocalContext.current
+  val preferredUrl = remember(url, resolution) { resolveThumbnailUrl(url, resolution) }
+  var useFallbackUrl by remember(url, resolution) { mutableStateOf(false) }
+  val activeUrl = if (useFallbackUrl) url else preferredUrl
+
+  val imageRequest = remember(context, activeUrl, resolution) {
+    ImageRequest.Builder(context)
+      .data(activeUrl)
+      .size(resolution.targetSizePx)
+      .crossfade(true)
+      .build()
+  }
+
   Box(
     modifier = modifier
       .clip(shape)
@@ -163,10 +185,15 @@ fun ArtworkImage(
       )
     } else {
       SubcomposeAsyncImage(
-        model = url,
+        model = imageRequest,
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
+        onError = {
+          if (!useFallbackUrl && preferredUrl != url) {
+            useFallbackUrl = true
+          }
+        },
         loading = {
           Box(
             modifier = Modifier

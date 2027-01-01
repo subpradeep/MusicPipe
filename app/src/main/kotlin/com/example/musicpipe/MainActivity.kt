@@ -209,6 +209,7 @@ fun MusicPipeRoot(
               PlayerScreen(
                 playerState = playerState,
                 darkTheme = uiState.settings.darkTheme,
+                thumbnailResolution = uiState.settings.playerThumbnailResolution,
                 isLiked = currentTrack != null && uiState.likedTracks.any { it.id == currentTrack.id },
                 isDownloaded = currentTrack != null && uiState.downloads.any { it.track.id == currentTrack.id },
                 isDownloading = currentTrack != null && uiState.downloadingIds.contains(currentTrack.id),
@@ -243,6 +244,7 @@ fun MusicPipeRoot(
               onSetWifiOnly = vm::setWifiOnlyDownloads,
               onSetAutoplay = vm::setAutoplaySimilar,
               onSetPreferredQuality = vm::setPreferredQuality,
+              onSetThumbnailResolution = vm::setPlayerThumbnailResolution,
               onClearCache = vm::clearCache,
             )
 
