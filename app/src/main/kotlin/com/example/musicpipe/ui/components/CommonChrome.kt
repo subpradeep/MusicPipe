@@ -101,7 +101,7 @@ fun MusicPipeTopBar(
       }
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       TonalCircleIconButton(
         icon = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
         contentDescription = if (darkTheme) "Switch to light mode" else "Switch to dark mode",
